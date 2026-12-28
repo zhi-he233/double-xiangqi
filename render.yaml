@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: double-xiangqi
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: corepack pnpm install --frozen-lockfile && corepack pnpm build
+    startCommand: corepack pnpm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.16.0
