@@ -1,0 +1,55 @@
+// Start the development server first, then run `node scripts/smoke-mobile.mjs`.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+
+const browser=await chromium.launch({executablePath:process.env.EDGE_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true});
+try {
+  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  const page=await context.newPage();
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.goto('http://127.0.0.1:5173/',{waitUntil:'networkidle'});
+  const board=page.locator('.board-scroll');
+  const geometry=await board.evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth,left:e.scrollLeft}));
+  assert.ok(geometry.scroll>geometry.width,'portrait board should be enlarged');
+  assert.ok(geometry.left>0,'portrait board should initially be centered');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,'page should not overflow horizontally');
+  assert.equal(await page.getByLabel('昵称').evaluate(e=>getComputedStyle(e).fontSize),'16px');
+  await page.screenshot({path:`${process.env.TEMP||'.'}/double-xiangqi-portrait.png`,fullPage:true});
+  await page.getByRole('button',{name:'南方马，2,10'}).tap();
+  await page.getByRole('button',{name:'落点 1,8'}).tap();
+  await page.getByText('轮到北方').waitFor();
+  await page.getByRole('button',{name:'缩小看全盘'}).tap();
+  assert.equal(await board.evaluate(e=>e.scrollWidth-e.clientWidth),0,'fit mode should show the full board');
+  await page.getByRole('button',{name:'放大棋盘'}).tap();
+  await page.getByRole('button',{name:/四国组队/}).tap();
+  assert.ok(await board.evaluate(e=>e.scrollWidth>e.clientWidth),'four-player board should be enlarged');
+  await page.setViewportSize({width:320,height:700});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,'narrow page should not overflow');
+  await page.setViewportSize({width:844,height:390});
+  assert.equal(await page.locator('.intro').isVisible(),false,'landscape should reserve room for the board');
+  assert.equal(await board.evaluate(e=>e.scrollWidth-e.clientWidth),0,'landscape should fit the board');
+  await page.screenshot({path:`${process.env.TEMP||'.'}/double-xiangqi-landscape.png`,fullPage:true});
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForFunction(()=>{const e=document.querySelector('.board-scroll');return e && e.scrollLeft>0});
+  const guestContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  const guest=await guestContext.newPage();
+  await page.getByRole('button',{name:/两倍象棋/}).tap();
+  await page.getByLabel('昵称').fill('房主');
+  await page.getByRole('button',{name:'创建房间'}).tap();
+  await page.waitForURL(/\/room\/[A-Z2-9]{6}$/);
+  await guest.goto(page.url());
+  await guest.getByLabel('昵称').fill('棋友');
+  await guest.getByRole('button',{name:'加入房间'}).tap();
+  await page.getByText('棋友 · 在线').waitFor();
+  await page.getByRole('button',{name:'开始对局'}).tap();
+  await page.getByRole('button',{name:'南方马，2,10'}).tap();
+  await page.getByRole('button',{name:'落点 1,8'}).tap();
+  await guest.getByText('轮到北方').waitFor();
+  await guest.getByRole('button',{name:'北方马，2,1'}).tap();
+  await guest.getByRole('button',{name:'落点 1,3'}).tap();
+  await page.locator('.history li').nth(1).waitFor();
+  await guestContext.close();
+  assert.deepEqual(errors,[]);
+  console.log('Mobile smoke test passed: portrait, touch move, fit mode, four-player, narrow viewport, landscape and online play.');
+  await context.close();
+} finally {await browser.close()}

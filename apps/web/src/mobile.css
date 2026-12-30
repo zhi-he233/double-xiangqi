@@ -1,0 +1,23 @@
+.board-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.board-scroll:focus-visible{outline:2px solid #527c54;outline-offset:3px}
+.mobile-board-tools{display:none}
+@media(max-width:600px){
+  .shell{padding:0 12px}
+  .top{height:58px}.brand-mark{width:36px;height:36px;font-size:20px}.brand strong{font-size:17px}.brand small{font-size:10px}
+  .intro{padding:19px 0}.intro h1{font-size:36px;margin:8px 0}.intro p{margin:0;font-size:12px}.intro-stamp{font-size:12px}
+  .mode-bar{gap:10px;padding:14px 0}.mode{min-height:52px}.mode strong{font-size:13px}.mode small{font-size:10px}
+  .online-panel{padding:16px 0}.online-head{margin-bottom:12px}.online-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .online-form input:not([type=checkbox]),.online-form input.code-input{width:100%;min-width:0;min-height:44px;font-size:16px}
+  .online-form input:first-child{grid-column:span 2}.online-form .or{display:none}.online-form .timer-option{grid-column:1 / -1;min-height:32px;font-size:12px}
+  .online-form .timer-option input{width:18px;height:18px;min-width:0;flex:none}.online-panel button,.actions button{min-height:44px;font-size:13px}
+  .room-top>div:last-child{display:flex;gap:8px;flex-wrap:wrap}.room-top button+button{margin-left:0}.room-seat{min-height:44px}.room-seat button{min-height:36px}
+  .workspace{padding:22px 0 32px}.board-heading{margin-bottom:9px}.board-heading select{min-height:40px;font-size:13px}
+  .mobile-board-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;color:#817665;font-size:12px}
+  .mobile-board-tools button{min-height:40px;border:1px solid #d3c5b3;border-radius:5px;background:#faf7ef;color:#67584a;padding:0 12px;font-size:13px}
+  .board-scroll{padding:0 0 7px;scrollbar-width:thin;scrollbar-color:#aa8764 #eee4d3}
+  .board-scroll:not(.fit) .board-wrap.wide{width:max(100%,720px);max-width:none}
+  .board-scroll:not(.fit) .board-wrap.cross{width:max(100%,680px);max-width:none}
+  .board-scroll.fit .board-wrap{width:100%}.board-foot{font-size:12px;line-height:1.5;gap:8px}
+  .side-block{padding:18px}.player strong{font-size:13px}.player small,.side-note{font-size:11px}
+}
+@media(max-height:500px) and (orientation:landscape){.top{height:54px}.intro{display:none}.mode-bar{padding:8px 0}.mode{padding:7px 14px}.online-panel{padding:12px 0}.workspace{padding-top:15px}}

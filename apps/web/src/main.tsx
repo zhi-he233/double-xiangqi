@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { applyMove, createGame, generalStatus, isAttacked, legalMoves, resign, type GameState, type Kind, type Piece, type Point, type Seat, type Variant } from '../../../packages/engine/src/index';
 import { useRoom } from './use-room';
 import { RoomPanel } from './RoomPanel';
 import './style.css';
+import './mobile.css';
 
 const labels: Record<Seat,string>={north:'北方',east:'东方',south:'南方',west:'西方'};
 const colors: Record<Seat,string>={north:'#3f515b',east:'#33705e',south:'#b84736',west:'#875994'};
@@ -14,8 +15,16 @@ const text=(p: Piece)=>p.owner==='south'?southNames[p.kind]:names[p.kind];
 const same=(a: Point,b: Point)=>a.x===b.x&&a.y===b.y;
 const coord=(p: Point)=>`${p.x+1},${p.y+1}`;
 
-function Board({state,selected,onSelect,view}:{state: GameState;selected: Point|null;onSelect:(point: Point)=>void;view: Seat}) {
+function Board({state,selected,onSelect,view,fit}:{state: GameState;selected: Point|null;onSelect:(point: Point)=>void;view: Seat;fit:boolean}) {
   const double=state.variant==='double';
+  const scrollRef=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    const media=window.matchMedia('(max-width: 600px)');
+    const center=()=>{const scroll=scrollRef.current;if(scroll&&media.matches&&!fit)scroll.scrollLeft=(scroll.scrollWidth-scroll.clientWidth)/2};
+    center();
+    media.addEventListener('change',center);
+    return()=>media.removeEventListener('change',center);
+  },[state.variant,view,fit]);
   const w=double?18:19, h=double?10:19;
   const valid=(x:number,y:number)=>double || (x>=5&&x<=13)||(y>=5&&y<=13);
   const rotation=double?(view==='north'?2:0):({south:0,west:3,north:2,east:1} as const)[view];
@@ -39,7 +48,7 @@ function Board({state,selected,onSelect,view}:{state: GameState;selected: Point|
   else for(const [x,y] of [[8,0],[8,16],[0,8],[16,8]]) {diagonal(`${x}-${y}-a`,{x,y},{x:x+2,y:y+2});diagonal(`${x}-${y}-b`,{x:x+2,y},{x,y:y+2});}
   const moves=selected?legalMoves(state,selected):[];
   const last=state.history.at(-1)?.move;
-  return <div className={`board-wrap ${double?'wide':'cross'}`}><svg className="board" viewBox={`-0.75 -0.75 ${w+0.5} ${h+0.5}`} role="img" aria-label="象棋棋盘，点击棋子和落点走棋">
+  return <div className={`board-scroll ${fit?'fit':''}`} ref={scrollRef} role="region" aria-label="棋盘，可左右滑动" tabIndex={0}><div className={`board-wrap ${double?'wide':'cross'}`}><svg className="board" viewBox={`-0.75 -0.75 ${w+0.5} ${h+0.5}`} role="img" aria-label="象棋棋盘，点击棋子和落点走棋">
     <rect x="-0.65" y="-0.65" width={w+0.3} height={h+0.3} rx=".25" fill="#dfbd85" />
     <g className="grid">{lines}{palaceLines}</g>
     {double&&<g className="river" aria-hidden="true"><text x="4.25" y="4.5">楚 河</text><text x="12.75" y="4.5">漢 界</text></g>}
@@ -54,7 +63,7 @@ function Board({state,selected,onSelect,view}:{state: GameState;selected: Point|
       <circle cx={q.x} cy={q.y} r=".34" fill="none" stroke={colors[p.owner]} strokeWidth=".018" opacity=".7"/>
       <text x={q.x} y={q.y+.016} textAnchor="middle" dominantBaseline="central" fill={colors[p.owner]}>{text(p)}</text>
     </g>})}
-  </svg></div>
+  </svg></div></div>
 }
 
 function App(){
@@ -64,6 +73,7 @@ function App(){
   const room=link.room;
   const game=room?.game??localGame;
   const [selected,setSelected]=useState<Point|null>(null);
+  const [boardFit,setBoardFit]=useState(false);
   const [view,setView]=useState<Seat>('south');
   const [notice,setNotice]=useState('点击棋子，选择高亮位置落子。');
   useEffect(()=>{if(room){setVariant(room.variant);if(room.mySeat)setView(room.mySeat);setSelected(null)}},[room?.code,room?.mySeat,room?.variant]);
@@ -91,7 +101,7 @@ function App(){
     <section className="mode-bar"><div><span className="section-number">01</span><span className="section-title">选择玩法</span></div><div className="modes">{variants.map(v=><button key={v.id} disabled={!!room} className={`mode ${variant===v.id?'active':''}`} onClick={()=>start(v.id)}><strong>{v.label}</strong><small>{v.detail}</small></button>)}</div></section>
     <RoomPanel link={link} variant={variant}/>
     {(!room||room.game)&&<section className="workspace"><div className="play-area"><div className="board-heading"><div><span className="section-number">02</span><span className="section-title">对弈中</span><span className="game-chip">{variants.find(v=>v.id===variant)?.label}</span></div><label>棋盘视角 <select value={view} onChange={e=>setView(e.target.value as Seat)}>{order.map(s=><option key={s} value={s}>{labels[s]}</option>)}</select></label></div>
-      {variant==='double'&&<p className="mobile-hint">棋盘较宽，横屏操作会更舒适。</p>}<Board state={game} selected={selected} onSelect={select} view={view}/><div className="board-foot"><span>✳ {notice}</span><span>第 {game.history.length+1} 手</span></div></div>
+      <div className="mobile-board-tools"><span>{boardFit?'已显示完整棋盘':'左右滑动查看棋盘'}</span><button type="button" aria-pressed={boardFit} onClick={()=>setBoardFit(!boardFit)}>{boardFit?'放大棋盘':'缩小看全盘'}</button></div><Board state={game} selected={selected} onSelect={select} view={view} fit={boardFit}/><div className="board-foot"><span>✳ {notice}</span><span>第 {game.history.length+1} 手</span></div></div>
       <aside className="side"><div className="side-block"><div className="aside-title"><span>当前局势</span><span className="tiny">LIVE</span></div><div className="turn-title">{winner??`轮到${labels[game.turn]}`}</div><p className="muted">{winner?'对局已结束，可以重新开局。':checked.includes(game.turn)?'将军！必须解除威胁。':threatened.includes(game.turn)?'将受到攻击，可以选择不理会。':'落子前可以先选择棋子查看合法位置。'}</p><div className="players">{order.map(s=><div className={`player ${game.turn===s&&!game.result?'current':''}`} key={s}><span className="player-icon" style={{color:colors[s]}}>{s==='south'?'帅':'将'}</span><span><strong>{labels[s]}</strong><small>{!game.alive.includes(s)?'已淘汰':generalStatus(game,s)==='double'?'双将':'单将 · 王'}{checked.includes(s)?' · 被将军':threatened.includes(s)?' · 将受攻击':''}</small></span>{game.turn===s&&!game.result&&<i/>}</div>)}</div></div>
       <div className="side-block history"><div className="aside-title"><span>行棋记录</span><span className="tiny">{game.history.length} 手</span></div>{game.history.length===0?<p className="empty">棋局刚刚开始<br/><span>第一步，交给你。</span></p>:<ol>{game.history.map((h,i)=><li key={i}><span>{String(i+1).padStart(2,'0')}</span><strong>{labels[h.seat]}</strong><span>{coord(h.move.from)} → {coord(h.move.to)}{h.captured?` · 吃${text(h.captured)}`:''}</span></li>)}</ol>}</div>
       <div className="actions">{!room&&<button onClick={()=>start(variant)}>重新开局</button>}<button disabled={!!game.result||!!room&&(!room.mySeat||!game.alive.includes(room.mySeat))} onClick={giveUp}>{room?'我认输':'当前方认输'}</button></div><p className="side-note">{room?room.mySeat?'好友对局 · 服务端裁判':'观战中':'本地试玩 · 同一设备轮流操作'}</p></aside></section>}
